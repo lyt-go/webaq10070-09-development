@@ -269,6 +269,12 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
       "签名对象": "/dist/css/theme.def456.css", "签名算法": "HMAC-SHA256",
       "验证结果": "通过", "稿件标识": "SIGN-0005", "经手编辑": "王芳",
       "登记日期": "2025-12-01", "备注": "CSS文件HMAC签名通过"
+    },
+    {
+      "id": 6, "status": "已确认", "pending": false, "abnormal": false,
+      "签名对象": "/dist/js/legacy-bundle.old.js", "签名算法": "RSA-SHA256",
+      "验证结果": "通过", "稿件标识": "SIGN-0006", "经手编辑": "李明",
+      "登记日期": "2025-11-10", "备注": "回滚目标版本3.1.0遗留产物的第二份RSA签名，撤回中场景演示用"
     }
   ],
   "env_var": [

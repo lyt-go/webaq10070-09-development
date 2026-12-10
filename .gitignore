@@ -113,3 +113,6 @@ desktop.ini
 !**/.env.example
 !.env.example
 # END LOCAL BUILD EXCLUSIONS
+
+# 回滚预览测试的临时转译产物
+frontend/scripts/.tmp-test/

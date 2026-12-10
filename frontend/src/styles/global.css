@@ -332,6 +332,7 @@ h2 {
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 tr[data-status="已撤回"] { opacity: 0.7; text-decoration: line-through; }
 tr[data-status="异常"] { background: #fff7ed; }
+tr.row-highlight { background: #fef9c3 !important; box-shadow: inset 3px 0 0 #ca8a04; }
 .data-table td { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .data-table td:hover { overflow: visible; white-space: normal; position: relative; z-index: 1; }
 /* 动画效果 */

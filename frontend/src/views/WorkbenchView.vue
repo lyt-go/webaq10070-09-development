@@ -64,7 +64,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
+        <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)" :class="{ 'row-highlight': isHighlighted(row) }">
           <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
@@ -77,6 +77,24 @@
               @click="runAction(action, row)"
             >
               {{ action }}
+            </button>
+            <button
+              v-if="meta.key === 'rollback'"
+              class="link"
+              type="button"
+              :data-testid="`open-preview-${row.id}`"
+              @click="openRollbackPreview(row)"
+            >
+              产物预览
+            </button>
+            <button
+              v-if="meta.key === 'deploy' && deployHasBasis(row)"
+              class="link"
+              type="button"
+              :data-testid="`open-basis-${row.id}`"
+              @click="openDeployBasis(row)"
+            >
+              核对预览依据
             </button>
           </td>
         </tr>
@@ -104,6 +122,18 @@
       </form>
     </div>
 
+    <AsyncRollbackPreviewModal
+      v-if="previewData"
+      :preview="previewData"
+      @close="closeRollbackPreview"
+      @verified="onVerificationCreated"
+    />
+    <AsyncDeployBasisModal
+      v-if="basisData"
+      :verification="basisData"
+      @close="basisData = null"
+    />
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -113,6 +143,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import {
   createEntry,
@@ -126,7 +157,12 @@ import {
 } from '@/api/local-service'
 import { listRows } from '@/data/local-store'
 import type { EntryRow } from '@/data/types'
+// 预览组件走异步 chunk：仅打开预览/核对依据时才下载对应资源。
+import { AsyncRollbackPreviewModal, AsyncDeployBasisModal } from '@/rollback-preview/async'
+import type { RollbackPreview, RollbackVerification } from '@/rollback-preview/types'
 
+const router = useRouter()
+const route = useRoute()
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
@@ -276,5 +312,63 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+// ===== 回滚预览与依据预览办理部署核验 =====
+const previewData = ref<RollbackPreview | null>(null)
+const basisData = ref<RollbackVerification | null>(null)
+
+// 服务层在动作发生时才动态加载，列表浏览阶段不会拉取预览相关代码与数据。
+async function openRollbackPreview(row: EntryRow) {
+  errorMessage.value = ''
+  try {
+    const service = await import('@/rollback-preview/service')
+    const result = service.openRollbackPreview(Number(row.id))
+    if (!result.ok || !result.preview) throw new Error(result.message)
+    previewData.value = result.preview
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '预览打开失败'
+  }
+}
+
+function closeRollbackPreview() {
+  previewData.value = null
+}
+
+async function onVerificationCreated(payload: { deployId: number; previewId: string }) {
+  previewData.value = null
+  await reload()
+  // 跳转到部署验证页，让值班人直接核对刚写入的本次回滚核验。
+  if (meta.key === 'rollback') {
+    await router.push({ path: '/deploy', query: { highlight: String(payload.deployId), preview: payload.previewId } })
+  }
+}
+
+function deployHasBasis(row: EntryRow): boolean {
+  return Boolean(row['预览依据编号'])
+}
+
+function isHighlighted(row: EntryRow): boolean {
+  return String(route.query.highlight ?? '') === String(row.id)
+}
+
+async function openDeployBasis(row: EntryRow) {
+  errorMessage.value = ''
+  try {
+    const service = await import('@/rollback-preview/service')
+    const linked = service.fetchVerificationsForDeploy(Number(row.id))
+    const verification = linked[linked.length - 1]
+    if (!verification) throw new Error('该部署验证记录没有可核对的预览依据')
+    basisData.value = verification
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '预览依据读取失败'
+  }
+}
+
+onMounted(async () => {
+  await reload()
+  // 从回滚预览办理核验跳转过来时，自动展开刚写入记录的预览依据。
+  if (meta.key === 'deploy' && typeof route.query.highlight === 'string') {
+    const target = rows.value.find((row) => String(row.id) === route.query.highlight)
+    if (target) await openDeployBasis(target)
+  }
+})
 </script>
